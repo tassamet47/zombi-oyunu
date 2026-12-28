@@ -1,0 +1,147 @@
+// Ortak görüntü motoru: HDR çizim + ortam kapanması + hacimsel sis + bloom + renk ayarı, gökyüzü ışığı, GPU parçacık, voronoi parçalama.
+// Kaynak: Documents/ortak-gorsel/gorsel.js (oyunlardaki kopyaları elle değiştirme, tools ile dağıt).
+import * as T from 'three';
+const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
+const ORTAK = `precision highp float;varying vec2 u;uniform highp sampler2D tD;uniform mat4 iP,iV;uniform vec2 px;
+vec3 gor(vec2 q,float d){vec4 p=iP*vec4(q*2.-1.,d*2.-1.,1.);return p.xyz/p.w;}
+float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}`;
+const AO = n => ORTAK + `uniform mat4 P;uniform float rad,guc;uniform highp sampler2D tG;uniform mat4 mG;uniform float vol,H,mx;uniform vec3 cp;
+vec2 otur(vec2 q){return (floor(q/px-.01)+.5)*px;}
+float dep(vec4 v){return dot(v,vec4(255./256.,255./65536.,255./16777216.,1./16777216.));}
+void main(){vec2 u0=otur(u);float d=textureLod(tD,u0,0.).x;if(d<.0021){gl_FragColor=vec4(1.);return;}bool sk=d>=.99999;
+#ifndef HACIM
+if(sk){gl_FragColor=vec4(1.);return;}
+#endif
+vec3 p=gor(u0,min(d,.9999));
+vec2 ex=vec2(px.x,0.),ey=vec2(0.,px.y);vec3 l=gor(u0-ex,textureLod(tD,u0-ex,0.).x),r=gor(u0+ex,textureLod(tD,u0+ex,0.).x),b=gor(u0-ey,textureLod(tD,u0-ey,0.).x),t=gor(u0+ey,textureLod(tD,u0+ey,0.).x);
+vec3 dx=abs(l.z-p.z)<abs(r.z-p.z)?p-l:r-p,dy=abs(b.z-p.z)<abs(t.z-p.z)?p-b:t-p;vec3 n=normalize(cross(dx,dy));
+float g=ign(gl_FragCoord.xy),a0=g*6.2832,o=0.;float sr=rad*P[1][1]*.5/-p.z;sr=clamp(sr,px.y*3.,.16);
+for(int i=0;i<${n};i++){float f=(float(i)+.5)/${n}.,a=a0+float(i)*2.39996;vec2 q=u0+vec2(cos(a)*px.x/px.y,sin(a))*sr*sqrt(f);if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)continue;q=otur(q);float dq=textureLod(tD,q,0.).x;if(dq<.0021)continue;vec3 v=gor(q,dq)-p;float m=dot(v,v);o+=max(0.,dot(v,n)-.02*rad-.0012*-p.z)/(m/rad+.06*rad)*smoothstep(rad*rad*3.,0.,m);}
+float ao=clamp(1.-o*guc*1.5/${n}.,0.,1.);
+if(sk)ao=1.;float is=1.;
+#ifdef HACIM
+vec3 w=(iV*vec4(p,1.)).xyz,dir=w-cp;if(mx>0.){float l=length(dir);w=cp+dir*min(1.,mx/l);dir=w-cp;}float t0=clamp((H-cp.y)/min(dir.y,-1e-4),0.,1.);vec3 a1=cp+dir*t0,st=(w-a1)/10.;vec3 q=a1+st*g;is=0.;float ag=0.;
+for(int i=0;i<10;i++){vec4 c=mG*vec4(q,1.);float k=exp(-max(q.y,0.)*2./H)+.15;ag+=k;is+=k*(c.x<0.||c.x>1.||c.y<0.||c.y>1.?1.:step(c.z-.002,dep(textureLod(tG,c.xy,0.))));q+=st;}is/=ag;
+#endif
+gl_FragColor=vec4(ao,is,0.,1.);}`;
+const BULAN = `precision highp float;varying vec2 u;uniform sampler2D tA;uniform highp sampler2D tD;uniform vec2 px;uniform float yk;
+float z(float d){return 1./(1.0001-d);}
+void main(){float d0=z(textureLod(tD,u-px*.25,0.).x);vec2 s=vec2(0.);float w=0.;for(int i=-2;i<2;i++)for(int j=-2;j<2;j++){vec2 q=u+(vec2(float(i),float(j))+.5)*px;float k=1./(.02+abs(z(textureLod(tD,q-px*.25,0.).x)/d0-1.)*yk);s+=textureLod(tA,q,0.).xy*k;w+=k;}gl_FragColor=vec4(s/w,0.,1.);}`;
+const INDIR = `precision highp float;varying vec2 u;uniform sampler2D tA;uniform vec2 px;uniform float es;
+void main(){vec3 c=texture2D(tA,u).rgb*4.;c+=texture2D(tA,u+px*vec2(1.,1.)).rgb+texture2D(tA,u+px*vec2(-1.,1.)).rgb+texture2D(tA,u+px*vec2(1.,-1.)).rgb+texture2D(tA,u-px).rgb;c/=8.;
+if(es>0.){c=min(c,vec3(24.));float l=max(c.r,max(c.g,c.b)),k=clamp(l-es+.35,0.,.7);k=k*k/1.4;c*=max(k,l-es)/max(l,1e-4);}gl_FragColor=vec4(c,1.);}`;
+const CIKAR = `precision highp float;varying vec2 u;uniform sampler2D tA,tB;uniform vec2 px;uniform float yay;
+void main(){vec3 c=vec3(0.);for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){float k=(2.-abs(float(i)))*(2.-abs(float(j)))/16.;c+=texture2D(tA,u+vec2(float(i),float(j))*px).rgb*k;}gl_FragColor=vec4(texture2D(tB,u).rgb+c*yay,1.);}`;
+const SON = ORTAK + `uniform sampler2D tR,tA,tB;uniform vec3 cp,sisC,gunC,tepeC,dipC;uniform float bl,aoK,yog,H,poz,doy,kon,kar,uz,volK,dY;
+vec3 notr(vec3 c){float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04;c-=o;float p=max(c.r,max(c.g,c.b));if(p<.76)return c;float n=1.-.0576/(p+.24-.76);c*=n/p;return mix(vec3(n),c,1./(.15*(p-n)+1.));}
+void main(){vec3 c=texture2D(tR,u).rgb;
+#ifdef AOV
+vec2 a=texture2D(tA,u).xy;
+#else
+vec2 a=vec2(1.);
+#endif
+float ao=mix(1.,a.x,aoK);c*=mix(vec3(ao),vec3(1.),.35*(1.-ao)*clamp(c,0.,1.));
+float d=texture2D(tD,u).x;if(yog>0.&&d>.0021){vec3 w=(iV*vec4(gor(u,min(d,.99995)),1.)).xyz;if(d>.99999&&dY<0.){vec3 e=w-cp;w=cp+e*((dY-cp.y)/min(e.y,-1e-3));}float L=distance(w,cp),y0=clamp(w.y,0.,H*8.),y1=max(cp.y,y0+.01);float S=yog*H*(exp(-y0/H)-exp(-y1/H))/(y1-y0)*L+uz*max(0.,L-cp.y*1.25);if(w.y<-.05&&d<.99999)S*=.25;float T=exp(-S);c=c*T+(sisC*mix(1.,.55+.45*a.y,volK)+gunC*a.y*volK)*(1.-T);}
+c+=texture2D(tB,u).rgb*bl;c*=poz;c=notr(max(c,0.));
+float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,doy);c=mix(c,c*c*(3.-2.*c),kon);l=clamp(l,0.,1.);c+=dipC*(1.-l)*(1.-l)*l*4.+tepeC*l*l*.5;
+vec2 q=u-.5;c*=1.-kar*smoothstep(.18,.75,dot(q,q)*1.6);
+c=clamp(c,0.,1.);c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));c+=(ign(gl_FragCoord.xy)-.5)/255.;gl_FragColor=vec4(c,1.);}`;
+
+export class Gorsel {
+  // kal: 3 hepsi, 2 hacimsiz + az örnek, 1 yalnız bloom + renk, 0 doğrudan çizim
+  constructor(rd, kal = 3) {
+    this.rd = rd; const gl = rd.getContext(); if (!rd.extensions.has('EXT_color_buffer_float') && !rd.extensions.has('EXT_color_buffer_half_float')) kal = 0; gl.getExtension('OES_texture_float_linear');
+    this.kal = kal; this.a = { ao: .85, aoR: 1, bloom: .5, esik: 1, poz: 1, doy: 1.06, kon: .12, kar: .22, sis: '#dfeaff', gun: '#ffe6bd', yog: 0, uz: 0, dY: 0, mx: 0, H: 4, vol: .6, dip: '#0a0f1c', tepe: '#0a0703', dipK: .25, tepeK: .2 };
+    this.sc = new T.Scene(); this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.q = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)).setAttribute('uv', new T.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2))); this.q.frustumCulled = false; this.sc.add(this.q);
+    const m = (f, u, d) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: f, uniforms: u, defines: d || {}, depthTest: false, depthWrite: false, blending: T.NoBlending, toneMapped: false }), v = x => ({ value: x ?? null });
+    this.iV = new T.Matrix4(); const o = { tD: v(), iP: v(), iV: v(this.iV), px: v(new T.Vector2()), cp: v(new T.Vector3()) };
+    const aou = () => ({ ...o, px: v(new T.Vector2()), P: v(), rad: v(1), guc: v(1), tG: v(), mG: v(new T.Matrix4()), vol: v(0), H: v(4), mx: v(0) });
+    this.mA = [m(AO(8), aou()), m(AO(12), aou(), { HACIM: 1 }), m(AO(12), aou())]; this.mBl = m(BULAN, { tA: v(), tD: o.tD, px: v(new T.Vector2()), yk: v(12) }); this.mI = m(INDIR, { tA: v(), px: v(new T.Vector2()), es: v(0) }); this.mC = m(CIKAR, { tA: v(), tB: v(), px: v(new T.Vector2()), yay: v(.8) });
+    const su = { ...o, tR: v(), tA: v(), tB: v(), sisC: v(new T.Color()), gunC: v(new T.Color()), tepeC: v(new T.Color()), dipC: v(new T.Color()), bl: v(0), aoK: v(1), yog: v(0), H: v(4), poz: v(1), doy: v(1), kon: v(0), kar: v(0), uz: v(0), volK: v(0), dY: v(0) };
+    this.mS = [m(SON, su), m(SON, su, { AOV: 1 })]; this.o = o; this.w = 0;
+  }
+  seviye(k) { if (k === this.kal) return; this.kal = k; this.w && this.boyut(this.w, this.h); }
+  sil() { for (const r of [this.R, this.A, this.A2, ...(this.M || []), ...(this.N || [])]) { r?.depthTexture?.dispose(); r?.dispose(); } this.R = null; }
+  boyut(w, h) { // gerçek piksel
+    this.w = w = Math.max(2, w | 0); this.h = h = Math.max(2, h | 0); this.sil(); if (!this.kal) return; const HF = { type: T.HalfFloatType, depthBuffer: false };
+    const d = new T.DepthTexture(w, h, T.UnsignedIntType); d.minFilter = d.magFilter = T.NearestFilter; this.R = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: this.kal > 1 ? 4 : 2, depthTexture: d });
+    const a = Math.ceil(w / 2), b = Math.ceil(h / 2), G = { type: T.UnsignedByteType, depthBuffer: false }; if (this.kal > 1) { this.A = new T.WebGLRenderTarget(a, b, G); this.A2 = new T.WebGLRenderTarget(a, b, G); }
+    this.M = []; this.N = []; let x = a, y = b; for (let i = 0; i < 6 && Math.min(x, y) > 6; i++) { this.M.push(new T.WebGLRenderTarget(x, y, HF)); if (i) this.N.push(new T.WebGLRenderTarget(this.M[i - 1].width, this.M[i - 1].height, HF)); x = Math.ceil(x / 2); y = Math.ceil(y / 2); }
+  }
+  p(m, t) { this.q.material = m; this.rd.setRenderTarget(t || null); this.rd.render(this.sc, this.cam); }
+  ciz(sc, cam, sun, ust) { // ust: {sc, cam} elde tutulan silah gibi en öndeki sahne
+    const rd = this.rd, a = this.a; if (!this.kal || !this.R) { rd.toneMapping = T.NeutralToneMapping; rd.toneMappingExposure = a.poz; rd.setRenderTarget(null); if (!rd.autoClear) rd.clear(); rd.render(sc, cam); if (ust) { rd.clearDepth(); rd.render(ust.sc, ust.cam); } return; }
+    rd.toneMapping = T.NoToneMapping; rd.setRenderTarget(this.R); const oc = rd.autoClear; if (!oc) rd.clear(); rd.render(sc, cam); if (ust) { const gl = rd.getContext(); rd.autoClear = false; gl.depthRange(0, .002); rd.render(ust.sc, ust.cam); gl.depthRange(0, 1); rd.autoClear = oc; } this.cizim = rd.info.render.triangles; const as = rd.shadowMap.autoUpdate; rd.shadowMap.autoUpdate = false;
+    const o = this.o; o.tD.value = this.R.depthTexture; o.iP.value = cam.projectionMatrixInverse; this.iV.copy(cam.matrixWorld); o.cp.value.setFromMatrixPosition(cam.matrixWorld); let hac = 0;
+    if (this.kal > 1) { const g = sun?.castShadow && sun.shadow.map; hac = this.kal > 2 && g && a.yog > 0 ? 1 : 0; const m = this.mA[this.kal > 2 ? hac ? 1 : 2 : 0], u = m.uniforms; u.P.value = cam.projectionMatrix; u.rad.value = a.aoR; u.guc.value = 1; u.px.value.set(1 / this.w, 1 / this.h); u.H.value = a.H; u.mx.value = a.mx; if (hac) { u.tG.value = g.texture; u.mG.value.copy(sun.shadow.matrix); } this.p(m, this.A); const b = this.mBl.uniforms; b.tA.value = this.A.texture; b.px.value.set(1 / this.A.width, 1 / this.A.height); this.p(this.mBl, this.A2); }
+    const I = this.mI.uniforms, C = this.mC.uniforms, n = this.M.length; for (let i = 0; i < n; i++) { const s = i ? this.M[i - 1] : this.R; I.tA.value = s.texture; I.px.value.set(1 / s.width, 1 / s.height); I.es.value = i ? 0 : a.esik; this.p(this.mI, this.M[i]); }
+    let s = this.M[n - 1]; for (let i = n - 2; i >= 0; i--) { C.tA.value = s.texture; C.tB.value = this.M[i].texture; C.px.value.set(1 / s.width, 1 / s.height); this.p(this.mC, this.N[i]); s = this.N[i]; }
+    const m = this.mS[this.kal > 1 ? 1 : 0], u = m.uniforms; u.tR.value = this.R.texture; u.tA.value = this.A2?.texture; u.tB.value = s.texture; u.bl.value = a.bloom * .35; u.aoK.value = a.ao; u.yog.value = a.yog; u.uz.value = a.uz; u.dY.value = a.dY; u.H.value = a.H; u.poz.value = a.poz; u.doy.value = a.doy; u.kon.value = a.kon; u.kar.value = a.kar; u.volK.value = hac ? a.vol : 0; u.sisC.value.set(a.sis); u.gunC.value.set(a.gun).multiplyScalar(.5); u.dipC.value.set(a.dip).multiplyScalar(a.dipK); u.tepeC.value.set(a.tepe).multiplyScalar(a.tepeK);
+    this.p(m, null); rd.shadowMap.autoUpdate = as;
+  }
+}
+// Kare süresine göre kademe düşürür; geri yükseltmez (gidip gelme göz yorar)
+export function koruyucu(adimlar, sinir = 24) { let ort = 16, n = 0, k = 0; return Object.assign(ms => { if (ms > 200 || document.hidden) return; ort += (ms - ort) * .03; if (++n < 120 || ort < sinir || k >= adimlar.length) return; adimlar[k++](); n = 0; ort = 16; }, { durum: () => [ort, k] }); }
+
+// ---- gökyüzü ışığı (HDR): yansıma ve dolgu ışığı buradan gelir
+export function ortam(rd, o) { // {ust, ufuk, yer, gun, yon:Vector3, gunG, bulut}
+  const c = x => new T.Color(x), s = new T.Scene(), m = new T.Mesh(new T.SphereGeometry(10, 48, 32), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, toneMapped: false, uniforms: { a: { value: c(o.ust) }, b: { value: c(o.ufuk) }, y: { value: c(o.yer) }, g: { value: c(o.gun).multiplyScalar(o.gunG ?? 14) }, d: { value: o.yon.clone().normalize() }, bu: { value: o.bulut ?? .35 } }, vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 v;uniform vec3 a,b,y,g,d;uniform float bu;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+void main(){vec3 q=normalize(v);vec3 c=q.y>0.?mix(b,a,pow(q.y,.55)):mix(b*.7,y*.55,smoothstep(0.,.25,-q.y));if(q.y>.02){vec2 p=q.xz/(q.y+.25)*1.6;float k=n(p)*.55+n(p*2.1+3.)*.3+n(p*4.3)*.15;c=mix(c,vec3(1.5)*max(b,vec3(.12)),smoothstep(.48,.75,k)*bu*smoothstep(.02,.2,q.y));}
+float s=max(0.,dot(q,d));c+=g*(smoothstep(.985,.996,s)+.02*pow(s,24.));gl_FragColor=vec4(c,1.);}` })); s.add(m);
+  const p = new T.PMREMGenerator(rd), t = rd.toneMapping; rd.toneMapping = T.NoToneMapping; const r = p.fromScene(s, .02, .1, 50); rd.toneMapping = t; p.dispose(); m.geometry.dispose(); m.material.dispose(); return r;
+}
+
+// ---- GPU parçacık: tek çizim, konum formülden (CPU yalnız doğuşta çalışır)
+export const TUR = { duman: 0, kivilcim: 1, parca: 2, isik: 3 };
+export class Parcacik {
+  constructor(n = 900) {
+    const g = this.g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n; this.n = n; this.i = 0; this.t = 0; this.A = {};
+    for (const k of ['p', 'v', 'c', 'k']) { const a = this.A[k] = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(T.DynamicDrawUsage); g.setAttribute('a' + k, a); } for (let i = 0; i < n; i++) this.A.p.array[i * 4 + 3] = -1e3;
+    this.u = { t: { value: 0 }, gun: { value: new T.Color('#fff') } };
+    this.m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: this.u, vertexShader: `attribute vec4 ap,av,ac,ak;uniform float t;varying vec2 q;varying vec4 c;varying float k,f,tn;
+void main(){float s=t-ap.w;f=s/av.w;k=ak.x;c=ac;q=position.xy;if(f<0.||f>1.){gl_Position=vec4(2.,2.,2.,1.);return;}float d=ak.w;vec3 p=ap.xyz+av.xyz*(1.-exp(-d*s))/d;p.y+=.5*ak.z*s*s;
+float b=ac.a*(k<.5?.45+f*1.1:k<1.5?1.-f*.7:k<2.5?1.-f*f:sin(f*3.1416));float a=ak.y+s*(k<.5?.5:k>1.5&&k<2.5?7.*fract(ak.y*7.)-3.5:0.);tn=a;vec4 m=viewMatrix*vec4(p,1.);vec2 e=mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy;if(k>1.5&&k<2.5)e.y*=cos(s*9.+ak.y*5.);
+if(k>.5&&k<1.5){vec3 vv=(viewMatrix*vec4(av.xyz*exp(-d*s)+vec3(0.,ak.z*s,0.),0.)).xyz;vec2 n=normalize(vv.xy+1e-4);e=n*position.x*(1.5+length(vv.xy)*.12)+vec2(-n.y,n.x)*position.y*.35;}
+m.xy+=e*b;gl_Position=projectionMatrix*m;}`, fragmentShader: `varying vec2 q;varying vec4 c;varying float k,f,tn;uniform vec3 gun;
+void main(){float r=length(q)*2.;if(k<.5){if(r>1.)discard;vec2 n=mat2(cos(tn),-sin(tn),sin(tn),cos(tn))*q;float s=.72+.5*n.y+.15*n.x;float y=.5+.5*sin(q.x*9.+tn*3.)*sin(q.y*8.-tn);float a=smoothstep(1.,.15,r+y*.22)*(1.-f)*sqrt(1.-f)*.85*smoothstep(0.,.06,f);gl_FragColor=vec4(c.rgb*gun*s*a,a);}
+else if(k<1.5){float a=smoothstep(1.,0.,r)*(1.-f*f);gl_FragColor=vec4(c.rgb*a*3.,a*.2);}
+else if(k<2.5){vec2 z=abs(q);if(max(z.x,z.y*1.4)>.42)discard;float a=1.-smoothstep(.75,1.,f);gl_FragColor=vec4(c.rgb*gun*(.75+.35*sin(tn*3.))*a,a);}
+else{float a=(smoothstep(1.,0.,r)*.35+smoothstep(.35,0.,r))*(1.-f);gl_FragColor=vec4(c.rgb*a*2.2,a*.1);}}` })); this.m.frustumCulled = false; this.m.renderOrder = 20; this.C = new T.Color();
+  }
+  at(k, x, y, z, vx, vy, vz, om, bo, renk, g = 0, su = 1.5) { const i = this.i = (this.i + 1) % this.n, j = i * 4, A = this.A, C = renk.isColor ? renk : this.C.set(renk); A.p.array.set([x, y, z, this.t], j); A.v.array.set([vx, vy, vz, om], j); A.c.array.set([C.r, C.g, C.b, bo], j); A.k.array.set([k, Math.random() * 6.28, g, su], j); this.kir = Math.min(this.n, (this.kir || 0) + 1); }
+  sifirla() { this.A.p.array.fill(-1e3); this.A.p.clearUpdateRanges(); this.A.p.needsUpdate = true; }
+  adim(dt) { this.t += dt; this.u.t.value = this.t; const n = this.kir; if (!n) return; this.kir = 0; const s = this.i - n + 1; for (const k in this.A) { const a = this.A[k]; a.clearUpdateRanges(); if (s >= 0) a.addUpdateRange(s * 4, n * 4); else { a.addUpdateRange(0, (this.i + 1) * 4); a.addUpdateRange((s + this.n) * 4, -s * 4); } a.needsUpdate = true; } }
+}
+
+// ---- voronoi parçalama: yüzeyi hücrelere keser, içine dolgu çekirdeği koyar
+export function parcala(geo, n, rnd, dolgu = '#b9b4ad') { // -> [{geo, x,y,z, r}]
+  const at = Object.keys(geo.attributes).filter(k => !geo.attributes[k].isInstancedBufferAttribute), sz = at.map(k => geo.attributes[k].itemSize), of = []; let st = 0; for (const s of sz) { of.push(st); st += s; } const ip = of[at.indexOf('position')], g = geo.index ? geo.toNonIndexed() : geo, V = g.attributes.position.count; g.computeBoundingBox(); const b = g.boundingBox, S = b.getSize(new T.Vector3()), kat = Math.max(1, Math.round(n * S.y / (S.x + S.y + S.z) * .9));
+  const oku = i => { const v = new Array(st); at.forEach((k, a) => { const A = g.attributes[k]; for (let c = 0; c < sz[a]; c++) v[of[a] + c] = A.array[i * sz[a] + c]; }); return v; }, ucg = []; for (let i = 0; i < V; i += 3) ucg.push([oku(i), oku(i + 1), oku(i + 2)]);
+  const T0 = Array.from({ length: n }, (_, i) => [b.min.x + S.x * (.08 + .84 * rnd()), b.min.y + S.y * ((i % kat) + .15 + .7 * rnd()) / kat, b.min.z + S.z * (.08 + .84 * rnd())]), C = new T.Color(dolgu), out = [];
+  const kes = (P, N, d, o, yeni) => { const R = []; for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], a = A[o] * N[0] + A[o + 1] * N[1] + A[o + 2] * N[2] - d, c = B[o] * N[0] + B[o + 1] * N[1] + B[o + 2] * N[2] - d; if (a <= 0) R.push(A); if (a * c < 0) { const t = a / (a - c), q = A.map((x, k) => x + (B[k] - x) * t); R.push(q); yeni?.push(q); } } return R; };
+  const m = [b.min.x + S.x * .17, b.min.y + S.y * .02, b.min.z + S.z * .17], M = [b.max.x - S.x * .17, b.min.y + S.y * .56, b.max.z - S.z * .17], ku = [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]].map(f => f.map(i => [i & 4 ? M[0] : m[0], i & 2 ? M[1] : m[1], i & 1 ? M[2] : m[2]]));
+  for (const p of T0) {
+    const pl = T0.filter(q => q !== p).map(q => { const N = [q[0] - p[0], q[1] - p[1], q[2] - p[2]]; return [N, (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] - p[0] * p[0] - p[1] * p[1] - p[2] * p[2]) / 2]; }), O = [], ekle = P => { for (let i = 1; i < P.length - 1; i++) O.push(P[0], P[i], P[i + 1]); };
+    for (const t of ucg) { let P = t; for (const [N, d] of pl) { P = kes(P, N, d, ip); if (P.length < 3) break; } if (P.length > 2) ekle(P); }
+    let F = ku; for (const [N, d] of pl) { const Y = []; F = F.map(f => kes(f, N, d, 0, Y)).filter(f => f.length > 2); if (Y.length > 2) { const c = [0, 1, 2].map(k => Y.reduce((a, y) => a + y[k], 0) / Y.length), l = Math.hypot(...N), n1 = N.map(x => x / l), e = Math.abs(n1[1]) < .9 ? [0, 1, 0] : [1, 0, 0], a = [n1[1] * e[2] - n1[2] * e[1], n1[2] * e[0] - n1[0] * e[2], n1[0] * e[1] - n1[1] * e[0]], bb = [n1[1] * a[2] - n1[2] * a[1], n1[2] * a[0] - n1[0] * a[2], n1[0] * a[1] - n1[1] * a[0]], aci = y => Math.atan2((y[0] - c[0]) * bb[0] + (y[1] - c[1]) * bb[1] + (y[2] - c[2]) * bb[2], (y[0] - c[0]) * a[0] + (y[1] - c[1]) * a[1] + (y[2] - c[2]) * a[2]); F.push(Y.sort((x, y) => aci(x) - aci(y))); } }
+    for (const f of F) { const u = [0, 1, 2].map(k => f[1][k] - f[0][k]), w = [0, 1, 2].map(k => f[2][k] - f[0][k]); let N = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...N); if (l < 1e-9) continue; N = N.map(x => x / l); const dis = N[0] * (f[0][0] - p[0]) + N[1] * (f[0][1] - p[1]) + N[2] * (f[0][2] - p[2]) < 0; if (dis) { f.reverse(); N = N.map(x => -x); }
+      ekle(f.map(y => { const v = new Array(st).fill(0); at.forEach((k, a) => { const s = k === 'position' ? y : k === 'normal' ? N : k === 'color' ? [C.r, C.g, C.b] : k === 'fx' ? [0, 0, .95, 0] : null; if (s) for (let c = 0; c < sz[a]; c++) v[of[a] + c] = s[c] ?? 0; }); return v; })); }
+    if (O.length < 6) continue; const c = [0, 0, 0]; for (const v of O) for (let k = 0; k < 3; k++) c[k] += v[ip + k] / O.length; let r = 0; const G = new T.BufferGeometry(); at.forEach((k, a) => { const A = new Float32Array(O.length * sz[a]); O.forEach((v, i) => { for (let q = 0; q < sz[a]; q++) A[i * sz[a] + q] = v[of[a] + q] - (k === 'position' ? c[q] : 0); }); G.setAttribute(k, new T.BufferAttribute(A, sz[a])); }); const A = G.attributes.position.array; for (let i = 0; i < A.length; i += 3) r = Math.max(r, Math.hypot(A[i], A[i + 1], A[i + 2])); out.push({ geo: G, x: c[0], y: c[1], z: c[2], r });
+  }
+  return out;
+}
+// ---- alan ağırlıklı yumuşak normal: geniş yüz düz kalır, pah ve yuvarlaklar yumuşar
+export function yumusat(P, N, ac = .5) { // sıralı üçgen dizileri
+  const V = P.length / 3, F = new Float32Array(P.length), h = new Map(); for (let i = 0; i < V; i += 3) { const a = i * 3, x1 = P[a + 3] - P[a], y1 = P[a + 4] - P[a + 1], z1 = P[a + 5] - P[a + 2], x2 = P[a + 6] - P[a], y2 = P[a + 7] - P[a + 1], z2 = P[a + 8] - P[a + 2], n = [y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2]; for (let k = 0; k < 9; k++) F[a + k] = n[k % 3]; }
+  for (let i = 0; i < V; i++) { const k = Math.round(P[i * 3] * 500) + ',' + Math.round(P[i * 3 + 1] * 500) + ',' + Math.round(P[i * 3 + 2] * 500), a = h.get(k); a ? a.push(i) : h.set(k, [i]); }
+  const O = new Float32Array(P.length); for (const L of h.values()) for (const i of L) { const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2]; let x = 0, y = 0, z = 0; for (const j of L) if (N[j * 3] * nx + N[j * 3 + 1] * ny + N[j * 3 + 2] * nz > ac) { x += F[j * 3]; y += F[j * 3 + 1]; z += F[j * 3 + 2]; } const l = Math.hypot(x, y, z); if (l > 1e-12) { O[i * 3] = x / l; O[i * 3 + 1] = y / l; O[i * 3 + 2] = z / l; } else { O[i * 3] = nx; O[i * 3 + 1] = ny; O[i * 3 + 2] = nz; } } return O;
+}
+// ---- döşenebilir gürültü dokusu: RG = eğim, B = yükseklik, A = ince tane
+export function gurultu(rd, N = 256) {
+  const r = (() => { let a = 7; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })(), H = new Float32Array(N * N), D = new Uint8Array(N * N * 4);
+  for (let o = 0, f = 4, g = .5; o < 5; o++, f *= 2, g *= .55) { const L = Float32Array.from({ length: f * f }, r), k = f / N; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let a = x * k, b = y * k; const i = a | 0, j = b | 0; a -= i; b -= j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); const p = (i + 1) % f, q = (j + 1) % f; H[y * N + x] += g * ((L[j * f + i] * (1 - a) + L[j * f + p] * a) * (1 - b) + (L[q * f + i] * (1 - a) + L[q * f + p] * a) * b); } }
+  let a = 9, b = 0; for (const h of H) { a = Math.min(a, h); b = Math.max(b, h); } for (let i = 0; i < H.length; i++) H[i] = (H[i] - a) / (b - a); const e = v => Math.max(0, Math.min(255, 127.5 + v * 1100));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, j = i * 4; D[j] = e(H[y * N + (x + N - 1) % N] - H[y * N + (x + 1) % N]); D[j + 1] = e(H[((y + N - 1) % N) * N + x] - H[((y + 1) % N) * N + x]); D[j + 2] = H[i] * 255; D[j + 3] = r() * 255; }
+  const t = new T.DataTexture(D, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, rd.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t;
+}
