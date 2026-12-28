@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { L, SU, dl, tarif, rast } from './harita.js?v=2'; import { TUR, SILAH, yon, isin, GOZ, UP } from './kural.js?v=2'; import { Orgu, denizOrgu, karakter, silahOrgu, zombi, kapiOrgu, canOrgu, PARCA, YERI, KAR, SR } from './model.js?v=2';
+import { L, SU, dl, tarif, rast } from './harita.js?v=3'; import { TUR, SILAH, yon, isin, GOZ, UP } from './kural.js?v=3'; import { Orgu, denizOrgu, karakter, silahOrgu, zombi, kapiOrgu, canOrgu, PARCA, YERI, KAR, SR } from './model.js?v=3';
 let rd, sc, cam, el, elC, sun, hemi, gok, bulut, yild, disk, D = null, asp = 1, dpr = 1, tasa = 0, mat, Czb, su, suU, kup, hal, izL = [], isL = [], daL = [], paL = [], caL = [], asit, kapi, yuzgec, Z = {}, sil = {}, silG, me = null, F = { kick: 0, sx: 0, sy: 0, goz: GOZ, olu: [], ev: 0 }; const V = new T.Vector3(), Q = new T.Quaternion(), E = new T.Euler(0, 0, 0, 'YXZ'), M4 = new T.Matrix4(), MK = new T.Matrix4(), MP = new T.Matrix4(), S3 = new T.Vector3(), C = new T.Color(), BIR = new T.Vector3(1, 1, 1);
 export const kare3 = () => rd.domElement, fovu = () => cam.fov, bilgi = () => ({ dpr, tasa });
 const inst = (g, m, n, golge = 0) => { const o = new T.InstancedMesh(g, m, n); o.count = 0; o.frustumCulled = false; o.castShadow = !!golge; sc.add(o); return o; };
