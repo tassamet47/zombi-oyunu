@@ -1,6 +1,7 @@
 // Ortak görüntü motoru: HDR çizim + ortam kapanması + hacimsel sis + bloom + renk ayarı, gökyüzü ışığı, GPU parçacık, voronoi parçalama.
 // Kaynak: Documents/ortak-gorsel/gorsel.js (oyunlardaki kopyaları elle değiştirme, tools ile dağıt).
 import * as T from 'three';
+export const TEL = matchMedia('(pointer:coarse)').matches;
 const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const ORTAK = `precision highp float;varying vec2 u;uniform highp sampler2D tD;uniform mat4 iP,iV;uniform vec2 px;
 vec3 gor(vec2 q,float d){vec4 p=iP*vec4(q*2.-1.,d*2.-1.,1.);return p.xyz/p.w;}
@@ -34,7 +35,16 @@ const CIKAR = `precision highp float;varying vec2 u;uniform sampler2D tA,tB;unif
 void main(){vec3 c=vec3(0.);for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){float k=(2.-abs(float(i)))*(2.-abs(float(j)))/16.;c+=texture2D(tA,u+vec2(float(i),float(j))*px).rgb*k;}gl_FragColor=vec4(texture2D(tB,u).rgb+c*yay,1.);}`;
 const SON = ORTAK + `uniform sampler2D tR,tA,tB;uniform vec3 cp,sisC,gunC,tepeC,dipC;uniform float bl,aoK,yog,H,poz,doy,kon,kar,uz,volK,dY;
 vec3 notr(vec3 c){float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04;c-=o;float p=max(c.r,max(c.g,c.b));if(p<.76)return c;float n=1.-.0576/(p+.24-.76);c*=n/p;return mix(vec3(n),c,1./(.15*(p-n)+1.));}
-void main(){vec3 c=texture2D(tR,u).rgb;
+#ifdef FXA
+vec3 al(vec2 q){return texture2D(tR,q).rgb;}float pl(vec3 c){float l=dot(c,vec3(.299,.587,.114));return l/(1.+l);}
+vec3 yum(){vec3 m=al(u);float M=pl(m),a=pl(al(u+px*vec2(-1.,-1.))),b=pl(al(u+px*vec2(1.,-1.))),e=pl(al(u+px*vec2(-1.,1.))),f=pl(al(u+px)),lo=min(M,min(min(a,b),min(e,f))),hi=max(M,max(max(a,b),max(e,f)));if(hi-lo<max(.03,hi*.11))return m;vec2 d=vec2((e+f)-(a+b),(a+e)-(b+f));float k=1./(min(abs(d.x),abs(d.y))+max((a+b+e+f)*.03,.008));d=clamp(d*k,-6.,6.)*px;vec3 A=.5*(al(u-d*.167)+al(u+d*.167)),B=A*.5+.25*(al(u-d*.5)+al(u+d*.5));float l=pl(B);return l<lo||l>hi?A:B;}
+#endif
+void main(){
+#ifdef FXA
+vec3 c=yum();
+#else
+vec3 c=texture2D(tR,u).rgb;
+#endif
 #ifdef AOV
 vec2 a=texture2D(tA,u).xy;
 #else
@@ -58,25 +68,25 @@ export class Gorsel {
     const aou = () => ({ ...o, px: v(new T.Vector2()), P: v(), rad: v(1), guc: v(1), tG: v(), mG: v(new T.Matrix4()), vol: v(0), H: v(4), mx: v(0) });
     this.mA = [m(AO(8), aou()), m(AO(12), aou(), { HACIM: 1 }), m(AO(12), aou())]; this.mBl = m(BULAN, { tA: v(), tD: o.tD, px: v(new T.Vector2()), yk: v(12) }); this.mI = m(INDIR, { tA: v(), px: v(new T.Vector2()), es: v(0) }); this.mC = m(CIKAR, { tA: v(), tB: v(), px: v(new T.Vector2()), yay: v(.8) });
     const su = { ...o, tR: v(), tA: v(), tB: v(), sisC: v(new T.Color()), gunC: v(new T.Color()), tepeC: v(new T.Color()), dipC: v(new T.Color()), bl: v(0), aoK: v(1), yog: v(0), H: v(4), poz: v(1), doy: v(1), kon: v(0), kar: v(0), uz: v(0), volK: v(0), dY: v(0) };
-    this.mS = [m(SON, su), m(SON, su, { AOV: 1 })]; this.o = o; this.w = 0;
+    this.mS = [m(SON, su, TEL ? { FXA: 1 } : {}), m(SON, su, TEL ? { AOV: 1, FXA: 1 } : { AOV: 1 })]; this.o = o; this.w = 0;
   }
   seviye(k) { if (k === this.kal) return; this.kal = k; this.w && this.boyut(this.w, this.h); }
   sil() { for (const r of [this.R, this.A, this.A2, ...(this.M || []), ...(this.N || [])]) { r?.depthTexture?.dispose(); r?.dispose(); } this.R = null; }
   boyut(w, h) { // gerçek piksel
-    this.w = w = Math.max(2, w | 0); this.h = h = Math.max(2, h | 0); this.sil(); if (!this.kal) return; const HF = { type: T.HalfFloatType, depthBuffer: false };
-    const d = new T.DepthTexture(w, h, T.UnsignedIntType); d.minFilter = d.magFilter = T.NearestFilter; this.R = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: this.kal > 1 ? 4 : 2, depthTexture: d });
+    this.w = w = Math.max(2, w | 0); this.h = h = Math.max(2, h | 0); this.sil(); if (!this.kal) return; const hf = this.rd.extensions.has('EXT_color_buffer_float') && !this.a.alfa ? { type: T.HalfFloatType, format: T.RGBFormat, internalFormat: 'R11F_G11F_B10F' } : { type: T.HalfFloatType }, HF = { ...hf, depthBuffer: false }; this.derin = this.kal > 1 || this.a.yog > 0;
+    const d = this.derin ? new T.DepthTexture(w, h, T.UnsignedIntType) : null; if (d) d.minFilter = d.magFilter = T.NearestFilter; this.R = new T.WebGLRenderTarget(w, h, { ...hf, samples: this.ms ?? (TEL ? 0 : this.kal > 1 ? 4 : 2), ...(d ? { depthTexture: d } : {}) });
     const a = Math.ceil(w / 2), b = Math.ceil(h / 2), G = { type: T.UnsignedByteType, depthBuffer: false }; if (this.kal > 1) { this.A = new T.WebGLRenderTarget(a, b, G); this.A2 = new T.WebGLRenderTarget(a, b, G); }
-    this.M = []; this.N = []; let x = a, y = b; for (let i = 0; i < 6 && Math.min(x, y) > 6; i++) { this.M.push(new T.WebGLRenderTarget(x, y, HF)); if (i) this.N.push(new T.WebGLRenderTarget(this.M[i - 1].width, this.M[i - 1].height, HF)); x = Math.ceil(x / 2); y = Math.ceil(y / 2); }
+    const hf1 = this.kal === 1; this.M = []; this.N = []; let x = hf1 ? Math.ceil(w / 4) : a, y = hf1 ? Math.ceil(h / 4) : b; for (let i = 0; i < (hf1 ? 4 : 6) && Math.min(x, y) > 6; i++) { this.M.push(new T.WebGLRenderTarget(x, y, HF)); if (i) this.N.push(new T.WebGLRenderTarget(this.M[i - 1].width, this.M[i - 1].height, HF)); x = Math.ceil(x / 2); y = Math.ceil(y / 2); }
   }
   p(m, t) { this.q.material = m; this.rd.setRenderTarget(t || null); this.rd.render(this.sc, this.cam); }
   ciz(sc, cam, sun, ust) { // ust: {sc, cam} elde tutulan silah gibi en öndeki sahne
     const rd = this.rd, a = this.a; if (!this.kal || !this.R) { rd.toneMapping = T.NeutralToneMapping; rd.toneMappingExposure = a.poz; rd.setRenderTarget(null); if (!rd.autoClear) rd.clear(); rd.render(sc, cam); if (ust) { rd.clearDepth(); rd.render(ust.sc, ust.cam); } return; }
-    rd.toneMapping = T.NoToneMapping; rd.setRenderTarget(this.R); const oc = rd.autoClear; if (!oc) rd.clear(); rd.render(sc, cam); if (ust) { const gl = rd.getContext(); rd.autoClear = false; gl.depthRange(0, .002); rd.render(ust.sc, ust.cam); gl.depthRange(0, 1); rd.autoClear = oc; } this.cizim = rd.info.render.triangles; const as = rd.shadowMap.autoUpdate; rd.shadowMap.autoUpdate = false;
+    if (a.yog > 0 && !this.derin) this.boyut(this.w, this.h); rd.toneMapping = T.NoToneMapping; rd.setRenderTarget(this.R); const oc = rd.autoClear; if (!oc) rd.clear(); rd.render(sc, cam); if (ust) { const gl = rd.getContext(); rd.autoClear = false; gl.depthRange(0, .002); rd.render(ust.sc, ust.cam); gl.depthRange(0, 1); rd.autoClear = oc; } this.cizim = rd.info.render.triangles; const as = rd.shadowMap.autoUpdate; rd.shadowMap.autoUpdate = false;
     const o = this.o; o.tD.value = this.R.depthTexture; o.iP.value = cam.projectionMatrixInverse; this.iV.copy(cam.matrixWorld); o.cp.value.setFromMatrixPosition(cam.matrixWorld); let hac = 0;
     if (this.kal > 1) { const g = sun?.castShadow && sun.shadow.map; hac = this.kal > 2 && g && a.yog > 0 ? 1 : 0; const m = this.mA[this.kal > 2 ? hac ? 1 : 2 : 0], u = m.uniforms; u.P.value = cam.projectionMatrix; u.rad.value = a.aoR; u.guc.value = 1; u.px.value.set(1 / this.w, 1 / this.h); u.H.value = a.H; u.mx.value = a.mx; if (hac) { u.tG.value = g.texture; u.mG.value.copy(sun.shadow.matrix); } this.p(m, this.A); const b = this.mBl.uniforms; b.tA.value = this.A.texture; b.px.value.set(1 / this.A.width, 1 / this.A.height); this.p(this.mBl, this.A2); }
     const I = this.mI.uniforms, C = this.mC.uniforms, n = this.M.length; for (let i = 0; i < n; i++) { const s = i ? this.M[i - 1] : this.R; I.tA.value = s.texture; I.px.value.set(1 / s.width, 1 / s.height); I.es.value = i ? 0 : a.esik; this.p(this.mI, this.M[i]); }
     let s = this.M[n - 1]; for (let i = n - 2; i >= 0; i--) { C.tA.value = s.texture; C.tB.value = this.M[i].texture; C.px.value.set(1 / s.width, 1 / s.height); this.p(this.mC, this.N[i]); s = this.N[i]; }
-    const m = this.mS[this.kal > 1 ? 1 : 0], u = m.uniforms; u.tR.value = this.R.texture; u.tA.value = this.A2?.texture; u.tB.value = s.texture; u.bl.value = a.bloom * .35; u.aoK.value = a.ao; u.yog.value = a.yog; u.uz.value = a.uz; u.dY.value = a.dY; u.H.value = a.H; u.poz.value = a.poz; u.doy.value = a.doy; u.kon.value = a.kon; u.kar.value = a.kar; u.volK.value = hac ? a.vol : 0; u.sisC.value.set(a.sis); u.gunC.value.set(a.gun).multiplyScalar(.5); u.dipC.value.set(a.dip).multiplyScalar(a.dipK); u.tepeC.value.set(a.tepe).multiplyScalar(a.tepeK);
+    const m = this.mS[this.kal > 1 ? 1 : 0], u = m.uniforms; o.px.value.set(1 / this.w, 1 / this.h); u.tR.value = this.R.texture; u.tA.value = this.A2?.texture; u.tB.value = s.texture; u.bl.value = a.bloom * .35; u.aoK.value = a.ao; u.yog.value = a.yog; u.uz.value = a.uz; u.dY.value = a.dY; u.H.value = a.H; u.poz.value = a.poz; u.doy.value = a.doy; u.kon.value = a.kon; u.kar.value = a.kar; u.volK.value = hac ? a.vol : 0; u.sisC.value.set(a.sis); u.gunC.value.set(a.gun).multiplyScalar(.5); u.dipC.value.set(a.dip).multiplyScalar(a.dipK); u.tepeC.value.set(a.tepe).multiplyScalar(a.tepeK);
     this.p(m, null); rd.shadowMap.autoUpdate = as;
   }
 }
@@ -144,4 +154,39 @@ export function gurultu(rd, N = 256) {
   let a = 9, b = 0; for (const h of H) { a = Math.min(a, h); b = Math.max(b, h); } for (let i = 0; i < H.length; i++) H[i] = (H[i] - a) / (b - a); const e = v => Math.max(0, Math.min(255, 127.5 + v * 1100));
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, j = i * 4; D[j] = e(H[y * N + (x + N - 1) % N] - H[y * N + (x + 1) % N]); D[j + 1] = e(H[((y + N - 1) % N) * N + x] - H[((y + 1) % N) * N + x]); D[j + 2] = H[i] * 255; D[j + 3] = r() * 255; }
   const t = new T.DataTexture(D, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, rd.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t;
+}
+
+// ---- eski (Lambert) malzemenin yerine geçen PBR malzeme: aynı parametreler, üstüne ince yüzey dokusu
+export const NZ = { value: null };
+// telefonda ucuz yol: dolaylı ışık yarı küre ışığından gelir, ortam yansıması yalnız parlak yüzeylerde okunur
+export const hafif = s => { if (TEL) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#if defined( USE_ENVMAP ) && defined( STANDARD ) && defined( ENVMAP_TYPE_CUBE_UV )
+if(material.roughness<.5)radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*smoothstep(.5,.36,material.roughness);
+#endif`); };
+export class PBR extends T.MeshStandardMaterial {
+  constructor(o = {}) { super({ roughness: .62, metalness: 0, ...o }); this.tane = o.map ? 0 : 1; }
+  onBeforeCompile(s) { hafif(s); if (!this.tane || !NZ.value) return; s.uniforms.tNz = NZ; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 fx;varying vec3 vOz,vFx;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOz=position;vFx=fx;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOz,vFx;uniform sampler2D tNz;').replace('#include <roughnessmap_fragment>', 'float gz=' + (TEL ? '.5' : 'texture2D(tNz,vec2(vOz.x+vOz.y*.71,vOz.z+vOz.y*.53)*.21).b') + ';float r0=vFx.x>0.?vFx.x:roughness,roughnessFactor=clamp(r0+(gz-.5)*.4*r0,.05,1.);diffuseColor.rgb*=.95+.1*gz;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(metalness,vFx.y);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vFx.z;'); }
+  customProgramCacheKey() { return 'pbr' + this.tane; } }
+// mat geniş yüzeyler: telefonda ucuz Lambert, bilgisayarda PBR
+export const mat = (o = {}) => { if (!TEL) return new PBR(o); const { roughness, metalness, ...k } = o; return new T.MeshLambertMaterial(k); };
+// birleşik geometride her rengin malzemesi: tablo {renk: [pürüz, metal, ışıma]}
+const anahtar = new Map(), AC = new T.Color(), kod = (r, g, b) => (r * 1023 | 0) * 1048576 + (g * 1023 | 0) * 1024 + (b * 1023 | 0);
+export const malzemeler = o => { for (const k in o) for (const c of k.split(' ')) { AC.set(c); anahtar.set(kod(Math.fround(AC.r), Math.fround(AC.g), Math.fround(AC.b)), o[k]); } };
+export function fxEkle(g) { const c = g.attributes.color, n = c.count, f = new Float32Array(n * 3); let v = 0; for (let i = 0; i < n; i++) { const m = anahtar.get(kod(c.getX(i), c.getY(i), c.getZ(i))); if (m) { f.set(m, i * 3); v = 1; } } if (v) g.setAttribute('fx', new T.BufferAttribute(f, 3)); return g; }
+// yansıtan su: üstüne resimli doku verilebilir
+export class Su extends T.MeshStandardMaterial { constructor(o = {}) { super({ roughness: .09, metalness: 0, ...o }); this.akis = { value: 0 }; } onBeforeCompile(s) { hafif(s); s.uniforms.tNz = NZ; s.uniforms.akis = this.akis; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDn;').replace('#include <project_vertex>', '#include <project_vertex>\nvDn=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDn;uniform sampler2D tNz;uniform float akis;').replace('#include <normal_fragment_maps>', 'vec2 su=(texture2D(tNz,vDn.xz*.045+akis*vec2(.012,.008)).rg+texture2D(tNz,vDn.zx*.11-akis*vec2(.01,.015)).rg-1.)*.42;normal=normalize((viewMatrix*vec4(su.x,1.,su.y,0.)).xyz);'); } customProgramCacheKey() { return 'su'; } }
+
+// ---- hazır hat: gökyüzü ışığı + kademe + kendini ayarlayan çözünürlük. Bulduğu kademeyi hatırlar.
+const YOLLAR = { pc: [[3, 2, 2048], [2, 1.5, 2048], [1, 1.25, 1024], [1, 1, 1024], [0, 1, 1024], [0, .8, 512]], tel: [[2, 1.5, 1024], [1, 1.35, 1024], [1, 1.1, 512], [0, 1.2, 512], [0, 1, 512], [0, .8, 512]] };
+export class Hat {
+  constructor(rd, o = {}) { this.rd = rd; this.tel = o.tel ?? matchMedia('(pointer:coarse)').matches; this.L = YOLLAR[this.tel ? 'tel' : 'pc']; this.ad = 'hg1-gk:' + (o.ad || location.pathname); let i = this.tel ? 1 : 0; try { const q = localStorage.getItem(this.ad); if (q != null) i = Math.max(0, Math.min(this.L.length - 1, +q || 0)); } catch { } this.i = i; if (!NZ.value) NZ.value = gurultu(rd, 128); this.g = new Gorsel(rd, this.L[i][0]); this.isik = o.isik || [.34, 1.45]; this.E = new Map(); this.ort = 16; this.n = 0; this.son = 0; this.kare = 0; this.bos = 0; Object.assign(this.g.a, o.a || {}); }
+  get a() { return this.g.a; }
+  cevre(sc, o) { const c = x => new T.Color(x), ge = o.gece, ky = [o.ust, o.ufuk, o.yer, o.gun, ge].join(); let e = this.E.get(ky); if (!e) { if (this.E.size > 8) { const [k0, e0] = this.E.entries().next().value; e0.dispose(); this.E.delete(k0); } const yon = o.yon || new T.Vector3(.4, .8, .4), _t = ortam(this.rd, { ust: c(o.ust), ufuk: c(o.ufuk), yer: c(o.yer), gun: o.gun || '#fff1d8', yon, gunG: ge ? 5 : 14, bulut: ge ? .1 : .35 }); this.E.set(ky, e = _t); } sc.environment = e.texture; sc.environmentIntensity = o.g ?? (ge ? 1.1 : .75); if (o.a) Object.assign(this.g.a, o.a); }
+  boyut(w = innerWidth, h = innerHeight) { this.W = w; this.H = h; const d = Math.min(devicePixelRatio || 1, this.L[this.i][1]); this.rd.setPixelRatio(d); this.rd.setSize(w, h, false); this.g.kal = Math.min(this.L[this.i][0], this.enK ?? 3); this.g.boyut(this.rd.domElement.width, this.rd.domElement.height); }
+  gec(i) { this.i = i; this.boyut(); this.gl = 1; }
+  // takılma ölçümü: ekran yenilemesi zaten düşükse (güç tasarrufu) boşuna kaliteyi kısmaz
+  olc() { const t = performance.now(), ms = t - this.son; this.son = t; if (ms > 180 || document.hidden || this.kilit) return; this.ort += (ms - this.ort) * .05; if (++this.n < 75) return; if (this.on) { const iyi = this.ort < this.on * .93; this.bos = iyi ? 0 : this.bos + 1; this.on = 0; if (this.bos >= 3) { this.kilit = 1; this.gec(Math.max(0, this.i - 3)); this.yaz(); return; } } if (this.ort > 21.5 && this.i < this.L.length - 1) { this.on = this.ort; this.gec(this.i + 1); this.yaz(); this.n = 0; this.ort = 17; } }
+  yaz() { try { localStorage.setItem(this.ad, this.i); } catch { } }
+  ciz(sc, cam, sun, ust, zorla) { if (this.tel && !zorla && performance.now() - this.son < 9.5) return; this.olc(); const I = []; for (const s of ust ? [sc, ust.sc] : [sc]) for (const o of s.children) if (o.isHemisphereLight || o.isDirectionalLight) { I.push(o, o.intensity); o.intensity *= o.isHemisphereLight ? TEL ? Math.min(1, this.isik[0] * 2.1) : this.isik[0] : this.isik[1]; } const sm = this.rd.shadowMap, m = this.L[this.i][2]; if (sun?.shadow && sun.shadow.mapSize.x > m) { sun.shadow.mapSize.setScalar(m); sun.shadow.map?.dispose(); sun.shadow.map = null; } const au = sm.autoUpdate; if (this.tel && au) { sm.autoUpdate = false; sm.needsUpdate = this.kare % 2 === 0 || !!this.gl; } this.gl = 0; this.kare++; this.g.ciz(sc, cam, sun, ust); sm.autoUpdate = au; for (let i = 0; i < I.length; i += 2) I[i].intensity = I[i + 1]; }
+  // ilk karede takılmasın: gizli her şey bir kez görünmez boyda gerçekten çizilir
+  isit(sc, cam, sun, ust) { const L = [], sf = new T.Matrix4().makeScale(0, 0, 0), gl = this.rd.getContext(); for (const k of ust ? [sc, ust.sc] : [sc]) k.traverse(o => { if (o === k || o.isLight) return; const q = { o, v: o.visible, f: o.frustumCulled, c: o.count }; L.push(q); if (o.isInstancedMesh && !o.count && o.instanceMatrix.count) { o.getMatrixAt(0, q.m = new T.Matrix4()); o.setMatrixAt(0, sf); o.instanceMatrix.needsUpdate = true; o.count = 1; } o.visible = true; o.frustumCulled = false; }); this.ciz(sc, cam, sun, ust, 1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); for (const q of L) { q.o.visible = q.v; q.o.frustumCulled = q.f; if (q.m) { q.o.setMatrixAt(0, q.m); q.o.instanceMatrix.needsUpdate = true; q.o.count = q.c; } } }
 }
