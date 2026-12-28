@@ -1,4 +1,4 @@
-const CACHE='zombi-oyunu-v8';
+const CACHE='zombi-oyunu-v9';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','js/ek.js?v=8','js/ilerleme.js?v=8','lib/three.module.min.js','js/oyun.js?v=8','js/sahne.js?v=8','js/gorsel.js?v=8','js/model.js?v=8','js/kural.js?v=8','js/harita.js?v=8','js/ses.js?v=8','js/kontrol.js?v=8'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('zombi-oyunu-')&&x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
