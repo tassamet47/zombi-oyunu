@@ -2,6 +2,11 @@
 // Kaynak: Documents/ortak-gorsel/gorsel.js (oyunlardaki kopyaları elle değiştirme, tools ile dağıt).
 import * as T from 'three';
 export const TEL = matchMedia('(pointer:coarse)').matches;
+// telefonda gölge: 17 doku okuması yerine aradeğerli 4 okuma (kenar yine yumuşak)
+if (TEL) { const C = T.ShaderChunk, k = C.shadowmap_pars_fragment, i = k.indexOf('#if defined( SHADOWMAP_TYPE_PCF )', k.indexOf('float getShadow(')), j = k.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', i); if (i > 0 && j > i) C.shadowmap_pars_fragment = k.slice(0, i) + `#if defined( SHADOWMAP_TYPE_PCF ) || defined( SHADOWMAP_TYPE_PCF_SOFT )
+vec2 tx=vec2(1.)/shadowMapSize,uv=shadowCoord.xy*shadowMapSize-.5,f=fract(uv);uv=(floor(uv)+.5)*tx;f=smoothstep(0.,1.,f);
+shadow=mix(mix(texture2DCompare(shadowMap,uv,shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(tx.x,0.),shadowCoord.z),f.x),mix(texture2DCompare(shadowMap,uv+vec2(0.,tx.y),shadowCoord.z),texture2DCompare(shadowMap,uv+tx,shadowCoord.z),f.x),f.y);
+` + k.slice(j); }
 const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const ORTAK = `precision highp float;varying vec2 u;uniform highp sampler2D tD;uniform mat4 iP,iV;uniform vec2 px;
 vec3 gor(vec2 q,float d){vec4 p=iP*vec4(q*2.-1.,d*2.-1.,1.);return p.xyz/p.w;}
@@ -33,7 +38,7 @@ void main(){vec3 c=texture2D(tA,u).rgb*4.;c+=texture2D(tA,u+px*vec2(1.,1.)).rgb+
 if(es>0.){c=min(c,vec3(24.));float l=max(c.r,max(c.g,c.b)),k=clamp(l-es+.35,0.,.7);k=k*k/1.4;c*=max(k,l-es)/max(l,1e-4);}gl_FragColor=vec4(c,1.);}`;
 const CIKAR = `precision highp float;varying vec2 u;uniform sampler2D tA,tB;uniform vec2 px;uniform float yay;
 void main(){vec3 c=vec3(0.);for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){float k=(2.-abs(float(i)))*(2.-abs(float(j)))/16.;c+=texture2D(tA,u+vec2(float(i),float(j))*px).rgb*k;}gl_FragColor=vec4(texture2D(tB,u).rgb+c*yay,1.);}`;
-const SON = ORTAK + `uniform sampler2D tR,tA,tB;uniform vec3 cp,sisC,gunC,tepeC,dipC;uniform float bl,aoK,yog,H,poz,doy,kon,kar,uz,volK,dY;
+const SON = ORTAK + `uniform sampler2D tR,tA,tB;uniform vec3 cp,sisC,gunC,tepeC,dipC;uniform float bl,aoK,yog,H,poz,doy,kon,kar,uz,volK,dY,duz;
 vec3 notr(vec3 c){float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04;c-=o;float p=max(c.r,max(c.g,c.b));if(p<.76)return c;float n=1.-.0576/(p+.24-.76);c*=n/p;return mix(vec3(n),c,1./(.15*(p-n)+1.));}
 #ifdef FXA
 vec3 al(vec2 q){return texture2D(tR,q).rgb;}float pl(vec3 c){float l=dot(c,vec3(.299,.587,.114));return l/(1.+l);}
@@ -52,7 +57,7 @@ vec2 a=vec2(1.);
 #endif
 float ao=mix(1.,a.x,aoK);c*=mix(vec3(ao),vec3(1.),.35*(1.-ao)*clamp(c,0.,1.));
 float d=texture2D(tD,u).x;if(yog>0.&&d>.0021){vec3 w=(iV*vec4(gor(u,min(d,.99995)),1.)).xyz;if(d>.99999&&dY<0.){vec3 e=w-cp;w=cp+e*((dY-cp.y)/min(e.y,-1e-3));}float L=distance(w,cp),y0=clamp(w.y,0.,H*8.),y1=max(cp.y,y0+.01);float S=yog*H*(exp(-y0/H)-exp(-y1/H))/(y1-y0)*L+uz*max(0.,L-cp.y*1.25);if(w.y<-.05&&d<.99999)S*=.25;float T=exp(-S);c=c*T+(sisC*mix(1.,.55+.45*a.y,volK)+gunC*a.y*volK)*(1.-T);}
-c+=texture2D(tB,u).rgb*bl;c*=poz;c=notr(max(c,0.));
+c+=texture2D(tB,u).rgb*bl;c*=poz;c=max(c,0.);c=mix(notr(c),min(c,vec3(1.)),duz);
 float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,doy);c=mix(c,c*c*(3.-2.*c),kon);l=clamp(l,0.,1.);c+=dipC*(1.-l)*(1.-l)*l*4.+tepeC*l*l*.5;
 vec2 q=u-.5;c*=1.-kar*smoothstep(.18,.75,dot(q,q)*1.6);
 c=clamp(c,0.,1.);c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));c+=(ign(gl_FragCoord.xy)-.5)/255.;gl_FragColor=vec4(c,1.);}`;
@@ -67,7 +72,7 @@ export class Gorsel {
     this.iV = new T.Matrix4(); const o = { tD: v(), iP: v(), iV: v(this.iV), px: v(new T.Vector2()), cp: v(new T.Vector3()) };
     const aou = () => ({ ...o, px: v(new T.Vector2()), P: v(), rad: v(1), guc: v(1), tG: v(), mG: v(new T.Matrix4()), vol: v(0), H: v(4), mx: v(0) });
     this.mA = [m(AO(8), aou()), m(AO(12), aou(), { HACIM: 1 }), m(AO(12), aou())]; this.mBl = m(BULAN, { tA: v(), tD: o.tD, px: v(new T.Vector2()), yk: v(12) }); this.mI = m(INDIR, { tA: v(), px: v(new T.Vector2()), es: v(0) }); this.mC = m(CIKAR, { tA: v(), tB: v(), px: v(new T.Vector2()), yay: v(.8) });
-    const su = { ...o, tR: v(), tA: v(), tB: v(), sisC: v(new T.Color()), gunC: v(new T.Color()), tepeC: v(new T.Color()), dipC: v(new T.Color()), bl: v(0), aoK: v(1), yog: v(0), H: v(4), poz: v(1), doy: v(1), kon: v(0), kar: v(0), uz: v(0), volK: v(0), dY: v(0) };
+    const su = { ...o, tR: v(), tA: v(), tB: v(), sisC: v(new T.Color()), gunC: v(new T.Color()), tepeC: v(new T.Color()), dipC: v(new T.Color()), bl: v(0), aoK: v(1), yog: v(0), H: v(4), poz: v(1), doy: v(1), kon: v(0), kar: v(0), uz: v(0), volK: v(0), dY: v(0), duz: v(0) };
     this.mS = [m(SON, su, TEL ? { FXA: 1 } : {}), m(SON, su, TEL ? { AOV: 1, FXA: 1 } : { AOV: 1 })]; this.o = o; this.w = 0;
   }
   seviye(k) { if (k === this.kal) return; this.kal = k; this.w && this.boyut(this.w, this.h); }
@@ -80,18 +85,23 @@ export class Gorsel {
   }
   p(m, t) { this.q.material = m; this.rd.setRenderTarget(t || null); this.rd.render(this.sc, this.cam); }
   ciz(sc, cam, sun, ust) { // ust: {sc, cam} elde tutulan silah gibi en öndeki sahne
-    const rd = this.rd, a = this.a; if (!this.kal || !this.R) { rd.toneMapping = T.NeutralToneMapping; rd.toneMappingExposure = a.poz; rd.setRenderTarget(null); if (!rd.autoClear) rd.clear(); rd.render(sc, cam); if (ust) { rd.clearDepth(); rd.render(ust.sc, ust.cam); } return; }
+    const rd = this.rd, a = this.a; if (!this.kal || !this.R) { rd.toneMapping = a.duz ? T.NoToneMapping : T.NeutralToneMapping; rd.toneMappingExposure = a.poz; rd.setRenderTarget(null); if (!rd.autoClear) rd.clear(); rd.render(sc, cam); if (ust) { rd.clearDepth(); rd.render(ust.sc, ust.cam); } return; }
     if (a.yog > 0 && !this.derin) this.boyut(this.w, this.h); rd.toneMapping = T.NoToneMapping; rd.setRenderTarget(this.R); const oc = rd.autoClear; if (!oc) rd.clear(); rd.render(sc, cam); if (ust) { const gl = rd.getContext(); rd.autoClear = false; gl.depthRange(0, .002); rd.render(ust.sc, ust.cam); gl.depthRange(0, 1); rd.autoClear = oc; } this.cizim = rd.info.render.triangles; const as = rd.shadowMap.autoUpdate; rd.shadowMap.autoUpdate = false;
     const o = this.o; o.tD.value = this.R.depthTexture; o.iP.value = cam.projectionMatrixInverse; this.iV.copy(cam.matrixWorld); o.cp.value.setFromMatrixPosition(cam.matrixWorld); let hac = 0;
     if (this.kal > 1) { const g = sun?.castShadow && sun.shadow.map; hac = this.kal > 2 && g && a.yog > 0 ? 1 : 0; const m = this.mA[this.kal > 2 ? hac ? 1 : 2 : 0], u = m.uniforms; u.P.value = cam.projectionMatrix; u.rad.value = a.aoR; u.guc.value = 1; u.px.value.set(1 / this.w, 1 / this.h); u.H.value = a.H; u.mx.value = a.mx; if (hac) { u.tG.value = g.texture; u.mG.value.copy(sun.shadow.matrix); } this.p(m, this.A); const b = this.mBl.uniforms; b.tA.value = this.A.texture; b.px.value.set(1 / this.A.width, 1 / this.A.height); this.p(this.mBl, this.A2); }
     const I = this.mI.uniforms, C = this.mC.uniforms, n = this.M.length; for (let i = 0; i < n; i++) { const s = i ? this.M[i - 1] : this.R; I.tA.value = s.texture; I.px.value.set(1 / s.width, 1 / s.height); I.es.value = i ? 0 : a.esik; this.p(this.mI, this.M[i]); }
     let s = this.M[n - 1]; for (let i = n - 2; i >= 0; i--) { C.tA.value = s.texture; C.tB.value = this.M[i].texture; C.px.value.set(1 / s.width, 1 / s.height); this.p(this.mC, this.N[i]); s = this.N[i]; }
-    const m = this.mS[this.kal > 1 ? 1 : 0], u = m.uniforms; o.px.value.set(1 / this.w, 1 / this.h); u.tR.value = this.R.texture; u.tA.value = this.A2?.texture; u.tB.value = s.texture; u.bl.value = a.bloom * .35; u.aoK.value = a.ao; u.yog.value = a.yog; u.uz.value = a.uz; u.dY.value = a.dY; u.H.value = a.H; u.poz.value = a.poz; u.doy.value = a.doy; u.kon.value = a.kon; u.kar.value = a.kar; u.volK.value = hac ? a.vol : 0; u.sisC.value.set(a.sis); u.gunC.value.set(a.gun).multiplyScalar(.5); u.dipC.value.set(a.dip).multiplyScalar(a.dipK); u.tepeC.value.set(a.tepe).multiplyScalar(a.tepeK);
+    const m = this.mS[this.kal > 1 ? 1 : 0], u = m.uniforms; o.px.value.set(1 / this.w, 1 / this.h); u.tR.value = this.R.texture; u.tA.value = this.A2?.texture; u.tB.value = s.texture; u.bl.value = a.bloom * .35; u.aoK.value = a.ao; u.yog.value = a.yog; u.uz.value = a.uz; u.duz.value = a.duz || 0; u.dY.value = a.dY; u.H.value = a.H; u.poz.value = a.poz; u.doy.value = a.doy; u.kon.value = a.kon; u.kar.value = a.kar; u.volK.value = hac ? a.vol : 0; u.sisC.value.set(a.sis); u.gunC.value.set(a.gun).multiplyScalar(.5); u.dipC.value.set(a.dip).multiplyScalar(a.dipK); u.tepeC.value.set(a.tepe).multiplyScalar(a.tepeK);
     this.p(m, null); rd.shadowMap.autoUpdate = as;
   }
 }
 // Kare süresine göre kademe düşürür; geri yükseltmez (gidip gelme göz yorar)
-export function koruyucu(adimlar, sinir = 24) { let ort = 16, n = 0, k = 0; return Object.assign(ms => { if (ms > 200 || document.hidden) return; ort += (ms - ort) * .03; if (++n < 120 || ort < sinir || k >= adimlar.length) return; adimlar[k++](); n = 0; ort = 16; }, { durum: () => [ort, k] }); }
+// ad verilirse bulunan kademe 7 gün hatırlanır: zayıf telefon her açılışta baştan takılmaz. Ölçüm kare sayısına değil süreye bağlı (yavaş cihaz da hızlı uyum sağlar)
+export function koruyucu(adimlar, sinir = 24, ad = '') {
+  let ort = 16, sure = 0, k = 0; const A = 'hg1-gk:' + ad, in_ = () => adimlar[k++]();
+  if (ad) try { const v = JSON.parse(localStorage.getItem(A) || 'null'); if (v && Date.now() - v.z < 6048e5) while (k < Math.min(v.k, adimlar.length)) in_(); } catch { }
+  return Object.assign(ms => { if (ms > 1000 || document.hidden) return; ort += (ms - ort) * Math.min(.3, ms / 500); if ((sure += ms) < 2200 || ort < sinir || k >= adimlar.length) return; in_(); sure = 0; ort = 16; if (ad) try { localStorage.setItem(A, JSON.stringify({ k, z: Date.now() })); } catch { } }, { durum: () => [ort, k] });
+}
 
 // ---- gökyüzü ışığı (HDR): yansıma ve dolgu ışığı buradan gelir
 export function ortam(rd, o) { // {ust, ufuk, yer, gun, yon:Vector3, gunG, bulut}
@@ -153,7 +163,7 @@ export function gurultu(rd, N = 256) {
   for (let o = 0, f = 4, g = .5; o < 5; o++, f *= 2, g *= .55) { const L = Float32Array.from({ length: f * f }, r), k = f / N; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let a = x * k, b = y * k; const i = a | 0, j = b | 0; a -= i; b -= j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); const p = (i + 1) % f, q = (j + 1) % f; H[y * N + x] += g * ((L[j * f + i] * (1 - a) + L[j * f + p] * a) * (1 - b) + (L[q * f + i] * (1 - a) + L[q * f + p] * a) * b); } }
   let a = 9, b = 0; for (const h of H) { a = Math.min(a, h); b = Math.max(b, h); } for (let i = 0; i < H.length; i++) H[i] = (H[i] - a) / (b - a); const e = v => Math.max(0, Math.min(255, 127.5 + v * 1100));
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, j = i * 4; D[j] = e(H[y * N + (x + N - 1) % N] - H[y * N + (x + 1) % N]); D[j + 1] = e(H[((y + N - 1) % N) * N + x] - H[((y + 1) % N) * N + x]); D[j + 2] = H[i] * 255; D[j + 3] = r() * 255; }
-  const t = new T.DataTexture(D, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, rd.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t;
+  const t = new T.DataTexture(D, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(TEL ? 2 : 8, rd.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t;
 }
 
 // ---- eski (Lambert) malzemenin yerine geçen PBR malzeme: aynı parametreler, üstüne ince yüzey dokusu
@@ -162,6 +172,10 @@ export const NZ = { value: null };
 export const hafif = s => { if (TEL) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#if defined( USE_ENVMAP ) && defined( STANDARD ) && defined( ENVMAP_TYPE_CUBE_UV )
 if(material.roughness<.5)radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*smoothstep(.5,.36,material.roughness);
 #endif`); };
+// kendi malzemelerini kuran oyunlar için: telefonda bütün malzemeler hafif ışık yolunu kullanır (ilk çizimden önce çağır, yarı küre ışığını artır)
+export const hafifHepsi = () => { if (TEL && !T.ShaderChunk._hf) { T.ShaderChunk._hf = '1'; const s = { fragmentShader: '#include <lights_fragment_maps>' }; hafif(s); T.ShaderChunk.lights_fragment_maps = s.fragmentShader; } return TEL; };
+// ortam haritasının dağınık ışığı yerine, aynı renklerde ucuz yarı küre ışığı (yalnız telefonda)
+export const ortamIsik = (sc, o, g) => { if (!TEL) return; const h = sc.userData.oI ||= (() => { const l = new T.HemisphereLight(); sc.add(l); return l; })(); h.color.copy(o.ust).lerp(o.ufuk, .45); h.groundColor.copy(o.yer).lerp(o.ufuk, .2); h.intensity = Math.PI * g; };
 export class PBR extends T.MeshStandardMaterial {
   constructor(o = {}) { super({ roughness: .62, metalness: 0, ...o }); this.tane = o.map ? 0 : 1; }
   onBeforeCompile(s) { hafif(s); if (!this.tane || !NZ.value) return; s.uniforms.tNz = NZ; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 fx;varying vec3 vOz,vFx;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOz=position;vFx=fx;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOz,vFx;uniform sampler2D tNz;').replace('#include <roughnessmap_fragment>', 'float gz=' + (TEL ? '.5' : 'texture2D(tNz,vec2(vOz.x+vOz.y*.71,vOz.z+vOz.y*.53)*.21).b') + ';float r0=vFx.x>0.?vFx.x:roughness,roughnessFactor=clamp(r0+(gz-.5)*.4*r0,.05,1.);diffuseColor.rgb*=.95+.1*gz;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(metalness,vFx.y);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vFx.z;'); }

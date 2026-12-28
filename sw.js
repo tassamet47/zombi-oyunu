@@ -1,5 +1,5 @@
-const CACHE='zombi-oyunu-v6';
-const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','lib/three.module.min.js','js/oyun.js?v=6','js/sahne.js?v=6','js/gorsel.js?v=6','js/model.js?v=6','js/kural.js?v=6','js/harita.js?v=6','js/ses.js?v=6','js/kontrol.js?v=6'];
+const CACHE='zombi-oyunu-v7';
+const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','lib/three.module.min.js','js/oyun.js?v=7','js/sahne.js?v=7','js/gorsel.js?v=7','js/model.js?v=7','js/kural.js?v=7','js/harita.js?v=7','js/ses.js?v=7','js/kontrol.js?v=7'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('zombi-oyunu-')&&x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 const koy=(q,r)=>{if(r.ok||r.type==='opaque'){const c=r.clone();caches.open(CACHE).then(x=>x.put(q,c))}return r};
