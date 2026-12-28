@@ -1,0 +1,7 @@
+{
+  "name": "Diz Boyu: Zombi Oyunu", "short_name": "Diz Boyu",
+  "description": "Diz boyu denizde dalga dalga gelen zombilere karşı hayatta kal.",
+  "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any",
+  "background_color": "#d5f6ff", "theme_color": "#19b8c4", "lang": "tr",
+  "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}
