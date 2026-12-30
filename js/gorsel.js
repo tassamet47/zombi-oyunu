@@ -84,7 +84,7 @@ export function dizinle(g) {
 export const TELK = [[2, 2, 2048], [1, 2, 2048], [1, 1.75, 1536], [1, 1.5, 1024]];
 export function telKademe(uygula, ad) { const A = 'hg1-kalite:' + ad, t0 = performance.now(); let k = 0, S = 0, N = 0, E = 0, dur = 0, ort = 16; try { localStorage.removeItem('hg1-gk:' + ad); const v = JSON.parse(localStorage.getItem(A) || 'null'); if (v && Date.now() - v.z < 6048e5) k = Math.max(0, Math.min(TELK.length - 1, v.k | 0)); } catch { }
   const gec = i => { k = i; uygula(i); }, yaz = () => { try { localStorage.setItem(A, JSON.stringify({ k, z: Date.now() })); } catch { } };
-  return Object.assign(ms => { if (dur || document.hidden || ms > 250 || performance.now() - t0 < 2500) { S = N = 0; return; } N++; if ((S += ms) < 2600) return; ort = S / N; S = N = 0; if (k >= TELK.length - 1) { dur = 1; if (E && ort > E * .93) { gec(1); yaz(); } return; } if (ort < (k ? 22 : 19.5)) return; E ||= ort; gec(k + 1); yaz(); }, { get k() { return k; }, durum: () => [ort, k, dur] }); }
+  const F = ms => { if (dur || document.hidden || ms > 250 || performance.now() - t0 < 2500) { S = N = 0; return; } N++; if ((S += ms) < 2600) return; ort = S / N; S = N = 0; if (k >= TELK.length - 1) { dur = 1; if (E && ort > E * .93) { gec(1); yaz(); } return; } if (ort < (k ? 22 : 19.5)) return; E ||= ort; gec(k + 1); yaz(); }; Object.defineProperty(F, 'k', { get: () => k }); F.durum = () => [ort, k, dur]; return F; }
 
 export class Gorsel {
   // kal: 3 hepsi, 2 hacimsiz + az örnek, 1 yalnız bloom + renk, 0 doğrudan çizim

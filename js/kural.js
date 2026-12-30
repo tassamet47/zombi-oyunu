@@ -1,5 +1,5 @@
 // Dalgalar, zombiler, silahlar. Çizim yok; node'da da çalışır.
-import { kur, L, N, SU, dl, sar, rast, tarif } from './harita.js?v=13'; export { dl, sar, tarif, rast, L, SU };
+import { kur, L, N, SU, dl, sar, rast, tarif } from './harita.js?v=14'; export { dl, sar, tarif, rast, L, SU };
 export const DALGA = 10, KAYIT = 5, ARA = 27, BOY = 1.72, GOZ = 1.56, MENZIL = 42;
 export const UP = { has: n => 1.13 ** n, can: n => Math.round(100 * 1.09 ** n), dol: n => .955 ** Math.min(n, 20), sar: n => 1 + .07 * Math.min(n, 20), hiz: n => 6 * (1 + .015 * Math.min(n, 15)), kaz: n => 1 + .1 * n }, SINIR = { dol: 20, sar: 20, hiz: 15 };
 export const fiyat = (k, n) => { const f = (k === 'has' ? 45 : k === 'can' ? 40 : 35) * 1.235 ** n; return f < 1000 ? Math.round(f / 5) * 5 : Math.round(f / 50) * 50; };
