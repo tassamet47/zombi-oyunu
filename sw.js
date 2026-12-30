@@ -1,4 +1,4 @@
-const CACHE='zombi-oyunu-v18';
+const CACHE='zombi-oyunu-v19';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','js/ek.js?v=16','js/ilerleme.js?v=16','lib/three.module.min.js','js/oyun.js?v=16','js/sahne.js?v=16','js/gorsel.js?v=16','js/model.js?v=16','js/yaratik.js?v=16','js/silahlar.js?v=16','silah/tar.webp?v=1','silah/hafif.webp?v=1','silah/agir.webp?v=1','silah/pom.webp?v=1','silah/cif.webp?v=1','silah/oto.webp?v=1','silah/nis.webp?v=1','silah/bom.webp?v=1','silah/sim.webp?v=1','js/kural.js?v=16','js/harita.js?v=16','js/ses.js?v=16','js/kontrol.js?v=16'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('zombi-oyunu-')&&x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
