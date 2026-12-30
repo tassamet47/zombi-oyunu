@@ -1,5 +1,5 @@
-const CACHE='zombi-oyunu-v15';
-const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','js/ek.js?v=14','js/ilerleme.js?v=14','lib/three.module.min.js','js/oyun.js?v=14','js/sahne.js?v=14','js/gorsel.js?v=14','js/model.js?v=14','js/yaratik.js?v=14','js/silahlar.js?v=14','silah/tar.webp?v=1','silah/hafif.webp?v=1','silah/agir.webp?v=1','silah/pom.webp?v=1','silah/cif.webp?v=1','silah/oto.webp?v=1','silah/nis.webp?v=1','silah/bom.webp?v=1','silah/sim.webp?v=1','js/kural.js?v=14','js/harita.js?v=14','js/ses.js?v=14','js/kontrol.js?v=14'];
+const CACHE='zombi-oyunu-v16';
+const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','js/ek.js?v=15','js/ilerleme.js?v=15','lib/three.module.min.js','js/oyun.js?v=15','js/sahne.js?v=15','js/gorsel.js?v=15','js/model.js?v=15','js/yaratik.js?v=15','js/silahlar.js?v=15','silah/tar.webp?v=1','silah/hafif.webp?v=1','silah/agir.webp?v=1','silah/pom.webp?v=1','silah/cif.webp?v=1','silah/oto.webp?v=1','silah/nis.webp?v=1','silah/bom.webp?v=1','silah/sim.webp?v=1','js/kural.js?v=15','js/harita.js?v=15','js/ses.js?v=15','js/kontrol.js?v=15'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('zombi-oyunu-')&&x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 const koy=(q,r)=>{if(r.ok||r.type==='opaque'){const c=r.clone();caches.open(CACHE).then(x=>x.put(q,c))}return r};
