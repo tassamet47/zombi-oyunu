@@ -1,5 +1,5 @@
 // Diz Boyu: görevler, yetenekler, modlar, albüm (ortak ilerleme.js için veri)
-import { altinW, UP } from './kural.js?v=9';
+import { altinW, UP } from './kural.js?v=10';
 const G = (h, x = {}) => ({ has: h, can: h, dol: h, sar: h, hiz: Math.min(15, h), kaz: 0, ...x }), sn = v => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, '0')}`, zo = v => v + ' zombi', da = v => v + '. dalga', say = M => M.vur, sag = M => M.st === 'gecti' ? M.t : null;
 const MOD = [
   { id: 'sacma', ad: 'Saçma Gecesi', ne: 'Yanında yalnız pompalılar var. Kaç zombi devirirsin?', sil: ['pom', 'cif', 'oto'], bol: 2, up: G(5), es: [60, 140, 230], y: zo, son: say },
