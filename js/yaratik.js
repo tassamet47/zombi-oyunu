@@ -4,7 +4,7 @@ import * as T from 'three';
 const C = new T.Color(), tel = globalThis.matchMedia?.('(pointer:coarse)').matches, HB = tel ? .076 : .04, KS = tel ? 4 : 8;
 const rk = c => { C.set(c); return [C.r, C.g, C.b]; }, kar = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k], sik = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const gur = (x, y, z) => Math.sin(x * 9.7 + y * 6.3 + 1) * Math.cos(z * 11.9 - y * 7.3) + .5 * Math.sin(x * 21 - z * 17 + 2) * Math.cos(y * 23 + x * 5);
-class Yont {
+export class Yont {
   constructor() { this.L = []; this.K = []; this.B = []; this.p = []; this.n = []; this.c = []; this.f = []; this.i = []; this.puruz = .004; }
   // hacimler; o: { k: yumuşaklık, g: damar ışığı 0-.95, r: pürüz, m: metal }
   el(x, y, z, a, b, c, renk, o = {}) { this.L.push({ x, y, z, a, b, c, renk: rk(renk), k: .07, g: 0, r: .5, m: 0, ...o }); return this; }
