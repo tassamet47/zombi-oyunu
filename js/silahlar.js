@@ -1,6 +1,6 @@
 // Silahlar: yaratik.js'teki yontma tekniğiyle. Ölçüler oyun biriminde yazılır, geometri 3 kat büyük kurulur (ağ 1/3 ölçekle çizilir).
 // Namlu -z yönünde. Nişan alınca bakış x=0, y≈.167'den geçer: ortada .125 üstüne bir şey koyma.
-import { Yont } from './yaratik.js?v=17';
+import { Yont } from './yaratik.js?v=18';
 export const OLC = 3; const O3 = v => Array.isArray(v) ? v.map(O3) : v * OLC;
 class Sil extends Yont {
   e(x, y, z, a, b, c, r, o) { return this.el(...O3([x, y, z, a, b, c]), r, { k: .1, ...o }); }

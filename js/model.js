@@ -1,5 +1,5 @@
 // Pahlı kutulardan modeller: siperler, zombiler, patronlar, silahlar
-import * as T from 'three'; import { yumusat, dizinle } from './gorsel.js?v=17'; import { silahGeo, OLC } from './silahlar.js?v=17';
+import * as T from 'three'; import { yumusat, dizinle } from './gorsel.js?v=18'; import { silahGeo, OLC } from './silahlar.js?v=18';
 const C = new T.Color(), M = new T.Matrix4(), V = new T.Vector3(), N3 = new T.Matrix3();
 // renkten malzeme: [pürüz, metal, ışıma]. Örgü.mz ile elle de verilir
 const MALZ = {}, mal = (l, v) => { for (const c of l) MALZ[c] = v; }; mal(['#ffc62e'], [.32, .35, 0]); mal(['#cfd4ee', '#aab2c8', '#dfe4f0', '#c9d2df', '#aeb8c8'], [.28, .85, 0]); mal(['#b9c6d8', '#8094b0', '#5b6c88'], [.35, .6, 0]); mal(['#7fd0f5', '#5fb8e8', '#6fd0ff', '#dff2ff', '#6fd8ff', '#8fe0ff'], [.06, .1, 0]); mal(['#fff1b0', '#ffd97a', '#fff6c9'], [.3, 0, 1.6]); mal(['#a9713f', '#b87d48', '#8a5a34', '#7d4f2c', '#c98b4a', '#b87b3d', '#8a5a2c', '#d29a5c', '#8a6240', '#7a5535', '#a07448', '#7d5733', '#5a3d24', '#b5733f', '#9a5f32', '#8a522a'], [.85, 0, 0]); mal(['#ffe0a0'], [.97, 0, 0]); mal(['#e6f8ff', '#b5e2f7', '#cfeefc', '#d3f0fc', '#bfe6f8'], [.12, 0, 0]); mal(['#ff8a3d'], [.6, 0, 1.2]); mal(['#c9f07a', '#b8ff5a'], [.18, 0, .5]); mal(['#fffbe0'], [.2, 0, .25]);
